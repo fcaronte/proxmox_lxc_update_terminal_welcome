@@ -3,7 +3,7 @@
 # ======================================================================
 # SCRIPT: update-terminal-welcome.sh
 # Descrizione: Configura un banner MOTD DINAMICO (Live) negli LXC.
-# Versione: 3.3.0 (Rimozione codici speciali per compatibilità Termix)
+# Versione: 3.4.1 (Fix Hostname/IP vuoti + Compatibilità Termix File Manager)
 # Autore: Proxmox LXC Docker Updater Mod
 # ======================================================================
 
@@ -41,12 +41,24 @@ for LXC_ID in $TARGET_IDS; do
 
     cat << 'EOF' > /tmp/raw_banner.sh
 #!/bin/bash
+
+# Controllo compatibilità SFTP / Termix File Manager:
+# Se la sessione non ha un terminale TTY interattivo, esce subito senza stampare nulla.
+if ! tty -s; then
+    return 0 2>/dev/null || exit 0
+fi
+
 clear
 
-# 1. Calcolo Risorse Live dell'LXC
+# 1. Calcolo Risorse Live dell'LXC (con fallback robusti)
 OS_V=$(cat /etc/debian_version 2>/dev/null || echo "N/A")
-IP_V=$(hostname -I | awk '{print $1}' | tr -d '[:space:]')
-HN_V=$(hostname)
+
+HN_V=$(hostname 2>/dev/null || cat /etc/hostname 2>/dev/null || echo "LXC")
+
+IP_V=$(hostname -I 2>/dev/null | awk '{print $1}' | tr -d '[:space:]')
+if [ -z "$IP_V" ]; then
+    IP_V=$(ip -4 addr show 2>/dev/null | grep -oP '(?<=inet\s)\d+(\.\d+){3}' | grep -v '127.0.0.1' | head -n1)
+fi
 
 # Controllo FileBrowser e autodetect della porta
 FB_V="❌ No"
@@ -79,7 +91,7 @@ echo -e " 💾 \033[33mDisk Usage:\033[0m $(df -h / | awk 'NR==2 {print $3 "/" $
 
 # 2. Analisi Live Container Docker
 if [ "$DK_V" == "✅ Sì" ]; then
-    CT_DATA=$(docker ps --format "{{.Names}}|{{.Ports}}")
+    CT_DATA=$(docker ps --format "{{.Names}}|{{.Ports}}" 2>/dev/null)
     
     if [ -n "$CT_DATA" ]; then
         echo -e "\n\033[1;32mContainer Attivi (Link Live):\033[0m"
@@ -136,7 +148,6 @@ if [ "$DK_V" == "✅ Sì" ]; then
             PORT=$(echo "$PORT" | tr -d -c '0-9')
             
             if [ -n "$PORT" ]; then
-                # Stampiamo il link pulito: Termix lo evidenzierà da solo rendendolo interattivo
                 echo -e "  - \033[1;37m$NAME\033[0m \033[0;36mhttp://$IP_V:$PORT\033[0m"
             else
                 echo -e "  - \033[1;37m$NAME\033[0m"
@@ -166,4 +177,4 @@ done
 # --- PULIZIA FINALE SUL NODO ---
 [ -f /tmp/raw_banner.sh ] && rm /tmp/raw_banner.sh
 echo "--------------------------------------------------------"
-echo "Aggiornamento completato! Stringhe pulite e compatibilità Termix al 100%."
+echo "Aggiornamento completato! Stringhe popolati e compatibilità Termix al 100%."

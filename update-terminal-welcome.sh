@@ -82,7 +82,7 @@ NODE_NAME="REPLACE_NODE_NAME"
 
 echo -e "\033[1;36m$NODE_NAME\033[0m"
 echo -e " 🏠 \033[33mHostname:\033[0m $HN_V"
-echo -e " 🖥️  \033[33mOS:\033[0m Debian $OS_V"
+echo -e " 🖥️ \033[33mOS:\033[0m Debian $OS_V"
 echo -e " 💡 \033[33mIP:\033[0m $IP_V"
 echo -e " 📂 \033[33mFileBrowser:\033[0m $FB_V"
 echo -e " 🐳 \033[33mDocker:\033[0m $DK_V"
